@@ -1,0 +1,33 @@
+seed = 1008
+out_dir = "outputs/looped"
+
+[data]
+train_sizes = [9, 11, 13, 15]   # every training maze is 15x15 or smaller
+cell_px = 8                     # one maze cell = one 8x8 patch = one token
+batch_size = 32
+num_workers = 4
+val_size = 15
+val_mazes = 256
+
+[model]
+dim = 128
+heads = 4
+blocks_per_loop = 2             # the same 2 blocks run on every pass
+mlp_ratio = 2.0
+
+[train]
+lr = 1e-3
+weight_decay = 0.01
+max_steps = 15000
+warmup_steps = 500
+max_loops = 64                  # passes on training mazes
+grad_loops = 24                 # progressive loss: only the last <= 24 passes get gradients
+eval_interval = 500
+log_interval = 50
+bf16 = true
+
+[eval]
+sizes = [9, 15, 21, 31, 41, 61] # 21 and up were never seen in training
+mazes_per_size = 128
+loops_per_cell = 0.75           # pass budget = 0.75 x the longest shortest-path in the set
+seed = 20000
