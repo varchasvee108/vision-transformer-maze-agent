@@ -1,66 +1,48 @@
-from torch.utils.data import DataLoader, Subset
-from maze_dataset.dataset import MazeVisionDataset
-import lightning as L
-import numpy as np
+from __future__ import annotations
+
 from pathlib import Path
+
+import lightning as L
+from torch.utils.data import DataLoader
+
+from core.config import Config
+from maze_dataset.dataset import MazeVisionDataset, split_by_maze
 
 
 class MazeDataModule(L.LightningDataModule):
-    def __init__(self, npz_path, batch_size=64, train_split=0.9):
+    """Train / val split by *maze* (validation mazes are never seen during training)."""
+
+    def __init__(self, config: Config):
         super().__init__()
-        self.npz_path = Path(npz_path)
-        self.batch_size = batch_size
-        self.train_split = train_split
+        self.config = config
+        self.npz_path = Path(config.data.npz_path)
 
-    def setup(self, stage=None):
-        full_dataset = MazeVisionDataset(self.npz_path, img_size=(132, 132))
+    def setup(self, stage: str | None = None) -> None:
+        if not self.npz_path.exists():
+            raise FileNotFoundError(f"{self.npz_path} not found; run `make generate-data`")
+        d = self.config.data
+        train_idx, val_idx = split_by_maze(self.npz_path, d.val_fraction, self.config.project.seed)
+        self.train_dataset = MazeVisionDataset(self.npz_path, d.image_size, augment=d.augment,
+                                               sample_indices=train_idx, seed=self.config.project.seed)
+        self.val_dataset = MazeVisionDataset(self.npz_path, d.image_size, augment=False, sample_indices=val_idx)
 
-        maze_indices_per_sample = full_dataset.samples[:, 0]
-        unique_maze_indices = np.unique(maze_indices_per_sample)
-
-        rng = np.random.default_rng(42)
-        rng.shuffle(unique_maze_indices)
-
-        split_idx = int(len(unique_maze_indices) * self.train_split)
-
-        train_maze_ids = set(unique_maze_indices[:split_idx])
-        val_maze_ids = set(unique_maze_indices[split_idx:])
-
-        train_indices = []
-        val_indices = []
-
-        for i, maze_id in enumerate(maze_indices_per_sample):
-            if maze_id in train_maze_ids:
-                train_indices.append(i)
-            else:
-                val_indices.append(i)
-
-        self.train_dataset = Subset(full_dataset, train_indices)
-        self.val_dataset = Subset(full_dataset, val_indices)
-
-    def train_dataloader(self):
+    def _loader(self, ds, shuffle: bool) -> DataLoader:
+        workers = self.config.data.num_workers
         return DataLoader(
-            self.train_dataset,
-            batch_size=self.batch_size,
-            shuffle=True,
-            num_workers=4,
-            persistent_workers=True,
+            ds,
+            batch_size=self.config.data.batch_size,
+            shuffle=shuffle,
+            drop_last=shuffle,
+            num_workers=workers,
+            pin_memory=True,
+            persistent_workers=workers > 0,
         )
 
-    def val_dataloader(self):
-        return DataLoader(
-            self.val_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=4,
-            persistent_workers=True,
-        )
+    def train_dataloader(self) -> DataLoader:
+        return self._loader(self.train_dataset, shuffle=True)
 
-    def test_dataloader(self):
-        return DataLoader(
-            self.val_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=4,
-            persistent_workers=True,
-        )
+    def val_dataloader(self) -> DataLoader:
+        return self._loader(self.val_dataset, shuffle=False)
+
+    def test_dataloader(self) -> DataLoader:
+        return self._loader(self.val_dataset, shuffle=False)

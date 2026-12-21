@@ -1,46 +1,23 @@
+import pytest
 import torch
+import torch.nn.functional as F
+
 from core.config import Config
 from models.model import MazeTransformer
-from pathlib import Path
-import torch.nn as nn
-import pytest
 
 
 @pytest.mark.slow
-def test_sanity():
-    config = Config.load(Path("config/base.toml"))
-    model = MazeTransformer(config)
-
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
-    loss_fn = nn.CrossEntropyLoss()
-
-    img = torch.randn(1, 3, 132, 132)
-    target = torch.tensor([2])
-    model.train()
-    initial_loss = None
-
-    for step in range(200):
+def test_overfits_single_batch():
+    config = Config.load("config/base.toml", ["model.num_layers=2", "model.n_embd=64", "model.num_heads=4"])
+    model = MazeTransformer(config).train()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    img = torch.randint(0, 256, (4, 3, 132, 132), dtype=torch.uint8)
+    target = torch.tensor([0, 1, 2, 3])
+    first = None
+    for _ in range(150):
         optimizer.zero_grad()
-        logits = model(img)
-        loss = loss_fn(logits, target)
-
-        if step == 0:
-            initial_loss = loss.item()
-
+        loss = F.cross_entropy(model(img), target)
+        first = first if first is not None else loss.item()
         loss.backward()
         optimizer.step()
-
-        if (step + 1) % 50 == 0:
-            print(f"Step {step + 1}, Loss: {loss.item():.4f}")
-
-    assert loss.item() < initial_loss * 0.05, "Loss did not decrease"
-    print("Sanity test passed")
-
-
-if __name__ == "__main__":
-    try:
-        test_sanity()
-    except AssertionError as e:
-        print(f"Test failed: {str(e)}")
-    except Exception as e:
-        print(f"Test failed: {str(e)}")
+    assert loss.item() < 0.05 * first

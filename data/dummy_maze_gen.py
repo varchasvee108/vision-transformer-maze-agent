@@ -1,23 +1,12 @@
-from data.generator import MazeTransitionGenerator
+"""Render one random maze to test_maze.png and print its optimal first action."""
+
+from data.generator import ACTION_NAMES, MazeTransitionGenerator
 from data.renderer import MazeRenderer
 
-gen = MazeTransitionGenerator(grid_size=11)
-rend = MazeRenderer(grid_size=11, image_size=(440, 440))
-
-samples = gen.generate_policy_samples()
-
-if samples:
-    print(f"These are the samples: {len(samples)}")
-    first_step = samples[0]
-
-    image = rend.render(
-        maze=first_step["maze"],
-        agent_pos=first_step["start"],
-        exit_pos=first_step["exit"],
-    )
-
-    image.save("test_maze.png")
-
-    action_names = {0: "UP", 1: "DOWN", 2: "LEFT", 3: "RIGHT"}
-    print(f"Start: {first_step['start']} | Exit: {first_step['exit']}")
-    print(f"Action: {action_names[first_step['label']]}")
+if __name__ == "__main__":
+    gen = MazeTransitionGenerator(grid_size=11, seed=0)
+    renderer = MazeRenderer(grid_size=11, image_size=(132, 132))
+    samples = gen.generate_policy_samples()
+    first = samples[0]
+    renderer.render(first["maze"], first["start"], first["exit"]).save("test_maze.png")
+    print(f"{len(samples)} samples | start {first['start']} | exit {first['exit']} | action {ACTION_NAMES[first['label']]}")

@@ -1,4 +1,4 @@
-.PHONY: setup train infer test-unit test-integration test-all clean generate-data help
+.PHONY: setup train resume visualize infer test-unit test-integration test-all clean generate-data help
 
 setup:
 	pip install -e .
@@ -9,6 +9,12 @@ generate-data:
 
 train:
 	python -m scripts.train --config config/base.toml
+
+resume:
+	python -m scripts.train --config config/base.toml --ckpt_path last
+
+visualize:
+	python -m scripts.visual_attn --checkpoint outputs/checkpoints/last.ckpt
 
 infer:
 	@if [ -z "$(IMG)" ] || [ -z "$(CKPT)" ]; then \

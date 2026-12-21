@@ -27,8 +27,16 @@ The system follows a Vision Transformer pipeline designed to emulate algorithmic
 4.  **Position Encoding**: Injects absolute spatial context so the model can relate distant walls and exits.
 5.  **Self-Attention Blocks**: Multiple layers of Multi-Head Self-Attention process the visual sequence, effectively "tracing" paths across tokens.
 6.  **Action Prediction**: Maps the final CLS token to four primary directions: Up, Down, Left, or Right.
+7.  **Dense Policy Supervision**: Every cell token also predicts the optimal action *from that cell* (the full BFS policy field). This auxiliary loss gives ~70x more supervision per image and forces the network to represent the whole shortest-path field, which the CLS head then only has to read out at the agent's cell.
+8.  **Symmetry Augmentation**: Each training maze is randomly rotated/flipped (8 symmetries) with action labels permuted to match. A test checks every augmented label against a fresh BFS.
 
-## Pretrained Model(72% accuracy)
+Validation uses held-out *mazes*. `scripts.visual_attn` additionally reports the closed-loop **solve rate**: how often greedy rollouts from random cells of unseen mazes reach the exit.
+
+## Pretrained Model (v0.1, 72% accuracy)
+
+> [!IMPORTANT]
+> This checkpoint belongs to the v0.1 architecture (CLS-only head, PIL renderer). It does not load into the current model: retrain with `make train`.
+
 
 You can download the pretrained model checkpoint to try the inference and visualization directly:
 *   **Checkpoint**: [Google Drive Link](https://drive.google.com/file/d/1hV-utLR49r_CuVE_8D_nYZFU5RbJU04N/view?usp=sharing)
@@ -77,15 +85,19 @@ make generate-data
 Start the training process:
 
 ```bash
-make train
+make train                                   # config/base.toml
+python -m scripts.train data.batch_size=256  # any section.key=value override
+make resume                                  # continue from outputs/checkpoints/last.ckpt
 ```
+
+Mixed precision is picked automatically (`bf16-mixed` on A10G/g5, `16-mixed` on T4/g4dn). The default 8-layer, 256-wide model trains comfortably on either GPU.
 
 ### Visualization
 
 To run agent rollouts and see the attention heatmaps in action:
 
 ```bash
-python -m scripts.visual_attn
+make visualize    # solve rate on 1000 held-out mazes + attention-rollout GIFs in visuals/
 ```
 
 ## Project Layout
