@@ -1,4 +1,4 @@
-.PHONY: setup train resume visualize infer test-unit test-integration test-all clean generate-data help
+.PHONY: setup train resume visualize infer test-unit test-integration test-all clean generate-data help looped looped-train looped-eval looped-render
 
 setup:
 	pip install -e .
@@ -36,3 +36,14 @@ test-all:
 	pytest tests
 
 	
+# --- v1.0: looped solver (trains on <= 15x15, tested up to 61x61) ---
+looped: looped-train looped-eval looped-render
+
+looped-train:
+	python -m scripts.train_looped --config config/looped.toml
+
+looped-eval:
+	python -m scripts.eval_extrapolation --checkpoint outputs/looped/best.pt
+
+looped-render:
+	python -m scripts.render_looped --checkpoint outputs/looped/best.pt --video

@@ -19,6 +19,7 @@ dependencies = [
     "matplotlib",
     "tqdm",
     "wandb",
+    "imageio-ffmpeg",
 ]
 
 [project.optional-dependencies]
@@ -45,7 +46,11 @@ include = [
     "data",
     "data.*",
     "maze_dataset",
-    "maze_dataset.*"
+    "maze_dataset.*",
+    "looped",
+    "looped.*",
+    "viz",
+    "viz.*"
 ]
 
 exclude = [
